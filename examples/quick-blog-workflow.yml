@@ -48,11 +48,15 @@ jobs:
       - run: npm ci
         working-directory: reviewer
 
+      # Only for REVIEW_MODEL=claude-code/<model>: the reviewer runs the claude CLI with your subscription token.
+      - run: npm install -g @anthropic-ai/claude-code
+
       # Fixed command (rule 4). `--repo-dir ..` = the fork checkout; the PR number comes from env, not from the shell line.
       - run: npx tsx src/index.ts --ci --repo-dir ..
         working-directory: reviewer
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}

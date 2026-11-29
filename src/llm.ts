@@ -1,5 +1,6 @@
 // READY — OpenRouter call with structured output, retry-with-repair and a mock mode.
 // OpenRouter speaks the OpenAI Chat Completions API, so plain fetch is enough.
+import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { ReviewSchema, type Review } from './schema.ts';
@@ -81,6 +82,13 @@ export async function callModel(
     };
   }
 
+  if (model.startsWith('claude-code/')) {
+    // One claude process at a time: agents queue up, so a run does not burn the subscription limit in parallel.
+    const run = claudeQueue.then(() => callClaudeCode(messages, model.slice('claude-code/'.length), Date.now()));
+    claudeQueue = run.catch(() => {}); // a failed agent must not block the ones behind it
+    return run;
+  }
+
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) throw new Error('OPENROUTER_API_KEY is not set. Put it in .env, or use REVIEW_MOCK=1 (npm run review:mock) to work offline.');
 
@@ -127,4 +135,56 @@ export async function callModel(
     history.push({ role: 'user', content: `Your JSON did not match the schema. Fix it and return ONLY JSON:\n${parsed.error}` });
   }
   throw new Error('Model did not return valid JSON after 3 attempts');
+}
+
+/**
+ * REVIEW_MODEL=claude-code/<model> (e.g. claude-code/opus): run the local `claude` CLI headless instead of OpenRouter.
+ * It uses whatever `claude` is logged in with (a Pro/Max subscription, or CLAUDE_CODE_OAUTH_TOKEN in CI).
+ * --json-schema makes the CLI enforce the schema; zod still validates the result.
+ */
+let claudeQueue: Promise<unknown> = Promise.resolve();
+
+async function callClaudeCode(messages: Message[], model: string, started: number): Promise<LlmResult> {
+  const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  const user = messages.filter((m) => m.role !== 'system').map((m) => m.content).join('\n\n');
+  const args = [
+    '-p',
+    '--output-format', 'json',
+    '--model', model,
+    '--system-prompt', system,
+    '--json-schema', JSON.stringify(toStrictJsonSchema(ReviewSchema)),
+    '--tools', '', // a reviewer reads the prompt, it does not run commands
+    '--setting-sources', '', // ignore the user's hooks, plugins and CLAUDE.md
+    '--no-session-persistence',
+  ];
+  // The prompt goes through stdin: a 150k-character diff does not fit on a Windows command line.
+  const stdout = await new Promise<string>((resolve, reject) => {
+    const child = spawn(process.env.CLAUDE_BIN ?? 'claude', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (err += d));
+    child.on('error', (e) => reject(new Error(`Could not start the claude CLI (${e.message}). Install Claude Code or set CLAUDE_BIN.`)));
+    child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`claude exited with ${code}: ${(err || out).slice(0, 2000)}`))));
+    child.stdin.end(user);
+  });
+
+  const body = JSON.parse(stdout) as {
+    is_error?: boolean;
+    result?: string;
+    structured_output?: unknown;
+    usage?: { input_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number };
+  };
+  if (body.is_error) throw new Error(`claude returned an error: ${body.result}`);
+  const parsed = parseReview(JSON.stringify(body.structured_output ?? body.result));
+  if (!parsed.ok) throw new Error(`claude output does not match the schema:\n${parsed.error}`);
+  const u = body.usage ?? {};
+  return {
+    review: parsed.data,
+    model: `claude-code/${model}`,
+    tokensIn: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+    tokensOut: u.output_tokens ?? 0,
+    costUsd: null, // subscription usage, not billed per token
+    ms: Date.now() - started,
+  };
 }
