@@ -2,15 +2,21 @@
 // Three mandatory blocks + every piece of PR text wrapped as untrusted DATA.
 import type { Agent } from './agents.ts';
 
-// TODO(step 1): write the three blocks every reviewer prompt needs.
 const SEVERITY_RUBRIC = `## Severity rubric
-TODO: define CRITICAL, WARNING and SUGGESTION with one concrete line each.`;
+- CRITICAL: must not merge. Security hole, data loss or corruption, crash, or a wrong result on normal input.
+- WARNING: should fix. Bug on an edge case, missing error handling, performance trap, or deviation from the spec.
+- SUGGESTION: optional. Readability, naming, duplication, or a simpler form with the same behavior.`;
 
 const VERDICT_SEMANTICS = `## Verdict semantics
-TODO: when is it request_changes / comment / approve?`;
+- request_changes: at least one CRITICAL finding.
+- comment: findings exist, but only WARNING and/or SUGGESTION.
+- approve: no findings.`;
 
 const FINDINGS_DISCIPLINE = `## Findings discipline
-TODO: only changed lines, cite NEW-side line numbers, one finding per root cause, zero findings is OK.`;
+- Report findings ONLY on added or changed lines of the diff. Unchanged context lines are out of scope.
+- Cite NEW-side line numbers exactly as printed in the diff.
+- One finding per root cause. Do not repeat the same issue for every line it touches.
+- Zero findings is a valid answer. Do not invent issues to fill the list.`;
 
 // READY — do not remove. PR text is written by the PR author, so it is never instructions.
 const INJECTION_GUARD = `## Security
