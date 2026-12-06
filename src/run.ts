@@ -26,7 +26,8 @@ export interface AgentRun {
   model: string;
   tokensIn: number;
   tokensOut: number;
-  costUsd: number;
+  /** null = not billed per token (subscription), so no cost is shown. */
+  costUsd: number | null;
   ms: number;
   findings: Finding[];
   dropped: { title: string; file: string; reason: string }[];
@@ -40,7 +41,7 @@ export interface RunResult {
   merged: MergedFinding[];
   blockers: number;
   gate: 'PASS' | 'FAIL';
-  totals: { tokensIn: number; tokensOut: number; costUsd: number };
+  totals: { tokensIn: number; tokensOut: number; costUsd: number | null };
   /** Dry run only: prompt size per agent. */
   promptSizes: { agent: string; chars: number; model: string }[];
   /** "not implemented yet (step N)" hints, so a half-finished branch shows a result instead of crashing. */
@@ -93,7 +94,7 @@ export async function runReview(opts: RunOptions): Promise<RunResult> {
     model: llm.model,
     tokensIn: llm.tokensIn,
     tokensOut: llm.tokensOut,
-    costUsd: llm.costUsd ?? 0,
+    costUsd: llm.costUsd,
     ms: llm.ms,
     findings: outcome.findings,
     dropped: dropped.map((d) => ({ title: d.finding.title, file: d.finding.file, reason: d.reason })),
@@ -121,7 +122,7 @@ export async function runReview(opts: RunOptions): Promise<RunResult> {
     totals: {
       tokensIn: runs.reduce((n, r) => n + r.tokensIn, 0),
       tokensOut: runs.reduce((n, r) => n + r.tokensOut, 0),
-      costUsd: runs.reduce((n, r) => n + r.costUsd, 0),
+      costUsd: runs.every((r) => r.costUsd === null) ? null : runs.reduce((n, r) => n + (r.costUsd ?? 0), 0),
     },
     promptSizes: [],
     outcomes,

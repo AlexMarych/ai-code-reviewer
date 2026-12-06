@@ -51,14 +51,15 @@ async function main() {
   }
 
   console.log(`\n${C.dim}Reviewed with ${r.agents.length} agent(s): ${r.agents.map((a) => `${a.id} → ${a.model}`).join(', ')}${C.off}\n`);
+  const cost = (usd: number | null) => (usd === null ? '' : ` · $${usd.toFixed(5)}`);
   for (const a of r.agents) {
-    console.log(`■ ${a.name}  ${C.dim}${a.model} · ${n(a.tokensIn)} in / ${n(a.tokensOut)} out · $${a.costUsd.toFixed(5)} · ${a.ms} ms${C.off}`);
+    console.log(`■ ${a.name}  ${C.dim}${a.model} · ${n(a.tokensIn)} in / ${n(a.tokensOut)} out${cost(a.costUsd)} · ${a.ms} ms${C.off}`);
     for (const f of a.findings) console.log(`  ${SEV[f.severity]}  ${f.file}:${f.start_line}  ${f.title}`);
     for (const d of a.dropped) console.log(`  ${C.dim}DROPPED   ${d.title} — ${d.reason}${C.off}`);
     console.log();
   }
   console.log(`Findings per agent: ${r.agents.map((a) => `${a.name} ${a.findings.length}`).join(' · ')} → ${r.merged.length} after dedup`);
-  console.log(`Total: ${n(r.totals.tokensIn)} in / ${n(r.totals.tokensOut)} out tokens · $${r.totals.costUsd.toFixed(5)} · blockers: ${r.blockers}`);
+  console.log(`Total: ${n(r.totals.tokensIn)} in / ${n(r.totals.tokensOut)} out tokens${cost(r.totals.costUsd)} · blockers: ${r.blockers}`);
 
   if (values.ci) {
     const payload = toReviewPayload(r.outcomes, parseUnifiedDiff(r.rawDiff));

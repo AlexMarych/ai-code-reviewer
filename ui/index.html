@@ -67,7 +67,7 @@ function render(r) {
 
   const g = el('p', null, 'gate', out);
   el('span', r.gate, r.gate, g);
-  g.append(`  ${r.blockers} blocker(s) · ${n(r.totals.tokensIn)} in / ${n(r.totals.tokensOut)} out tokens · $${r.totals.costUsd.toFixed(5)}`);
+  g.append(`  ${r.blockers} blocker(s) · ${n(r.totals.tokensIn)} in / ${n(r.totals.tokensOut)} out tokens${r.totals.costUsd === null ? '' : ' · $' + r.totals.costUsd.toFixed(5)}`);
 
   el('h2', `Findings (${r.merged.length} after dedup)`, null, out);
   if (!r.merged.length) el('p', 'none', 'mut', out);
@@ -96,7 +96,7 @@ function render(r) {
     el('td', a.name, null, tr);
     el('td', a.model, 'mut', tr);
     el('td', `${n(a.tokensIn)} in / ${n(a.tokensOut)} out`, null, tr);
-    el('td', '$' + a.costUsd.toFixed(5), null, tr);
+    el('td', a.costUsd === null ? '' : '$' + a.costUsd.toFixed(5), null, tr);
     el('td', `${a.findings.length} kept, ${a.dropped.length} dropped`, 'mut', tr);
   }
 
