@@ -35,7 +35,7 @@ jobs:
       # 2) your reviewer: a public repo, so no token is needed
       - uses: actions/checkout@v5
         with:
-          repository: ${{ github.repository_owner }}/ai-code-reviewer-workshop
+          repository: ${{ github.repository_owner }}/ai-code-reviewer
           path: reviewer
           # Which branch of YOUR reviewer repo CI runs: `final` (always there) unless you set the
           # Actions variable REVIEWER_REF to your own branch, e.g. after `git push origin HEAD:my-reviewer`.
